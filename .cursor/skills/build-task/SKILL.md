@@ -16,7 +16,10 @@ Before writing any code:
 3. Read `memory/architecture.md` — find where new files should live.
 4. Read `memory/patterns.md` — identify which patterns apply to this task.
 5. Read `memory/decisions.md` — note any past decisions that constrain this task.
-6. Read `memory/stack-guidance.md` when it exists — use it for stack-specific architecture, state, UI, and testing defaults.
+6. Read `memory/stack-guidance.md` — use it for stack-specific architecture, state, UI, and testing defaults.
+   - **Resolve `PROJECT_ROOT` from `memory/stack-guidance.md`** (`## Project root` section).
+   - All file paths in `TASKS.md` are relative to `PROJECT_ROOT`. Prepend `PROJECT_ROOT` to every path before reading or writing (e.g. `apps/frontend/src/app/page.tsx` → `{PROJECT_ROOT}/apps/frontend/src/app/page.tsx`).
+   - Never create files inside the `agentic-workflow/` folder itself — all output goes to `PROJECT_ROOT`.
 7. If present, read task fields: `Design source`, `Codegen artifact`, `Design checklist`, `Visual baseline refs`, `Plugin artifact refs`.
 8. If present, read the product-context addendum: `User value`, `User flow`, `Functional notes`, `Edge cases`, and `Test cases`.
 

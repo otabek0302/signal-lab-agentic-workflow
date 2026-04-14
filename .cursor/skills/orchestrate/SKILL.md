@@ -14,6 +14,7 @@ Read:
 - `TASKS.md` — full task list with statuses
 - `memory/architecture.md` — existing module map
 - `memory/decisions.md` — past decisions
+- `memory/stack-guidance.md` — extract `PROJECT_ROOT` from the `## Project root` section. All file paths in `TASKS.md` are relative to `PROJECT_ROOT`; Builders must prepend it before writing any files. Surface `PROJECT_ROOT` explicitly in every Builder briefing.
 
 ### Step 2 — Validate preconditions
 

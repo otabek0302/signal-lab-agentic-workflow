@@ -1,63 +1,76 @@
-# Architecture
+# Architecture — Signal Lab
 
-<!-- Agent-maintained. Updated after every completed task. Do not edit manually during a build. -->
+---
 
 ## Module map
 
-<!-- Added by agent after scaffold task. Example:
-src/
-  api/          → API route handlers
-  db/           → Database client and migrations
-  models/       → Shared TypeScript types and Zod schemas
-  services/     → Business logic (no HTTP concerns)
-  ui/
-    components/ → Reusable UI components
-    screens/    → Page-level components
-  utils/        → Shared utility functions
-  tests/        → Test files mirroring src/ structure
--->
-
-Default structure for generated projects:
-
-- `src/api/` → transport layer handlers/controllers only
-- `src/services/` → business logic and orchestration
-- `src/models/` → domain types and validation schemas
-- `src/db/` → persistence adapters, queries, migrations
-- `src/ui/components/` → reusable UI building blocks
-- `src/ui/screens/` → route/page-level composition
-- `src/tests/` → test files mirroring source layout
+```
+signal-lab/                          # PROJECT_ROOT = /Users/fenix_systems/Desktop/signal-lab
+├── apps/
+│   ├── frontend/                    # Next.js 16 (App Router), port 3000
+│   │   └── src/
+│   │       ├── app/                 # App Router pages
+│   │       ├── components/          # Feature components + shadcn/ui
+│   │       └── lib/                 # API client, query config
+│   └── backend/                     # NestJS 11, port 3001
+│       ├── prisma/                  # Prisma schema lives HERE (not at repo root)
+│       │   ├── schema.prisma        # ScenarioRun model
+│       │   └── migrations/          # Prisma migrations
+│       └── src/
+│           ├── scenarios/           # Scenario domain (controller, service, dto, module)
+│           ├── metrics/             # Prometheus metrics (service, controller, module)
+│           ├── health/              # Health check module
+│           ├── prisma/              # PrismaClient singleton service
+│           ├── common/              # Global filters, interceptors
+│           └── main.ts              # Bootstrap + Sentry init
+├── docker/
+│   ├── grafana/
+│   │   ├── provisioning/            # Grafana datasources + dashboard provisioning
+│   │   └── dashboards/              # Dashboard JSON files (auto-provisioned on start)
+│   ├── prometheus/
+│   │   └── prometheus.yml           # Scrape config targeting backend:3001/metrics
+│   ├── loki/
+│   │   └── loki-config.yaml         # Loki retention config
+│   └── promtail/
+│       └── promtail.yml             # Log shipping config to Loki
+├── docker-compose.yml               # Orchestrates all 8 services
+├── .env.example                     # All env vars with placeholder values
+├── .cursor/                         # Cursor AI layer
+│   ├── rules/                       # Stack constraints, conventions
+│   ├── skills/                      # Custom skills incl. orchestrator
+│   ├── commands/                    # Workflow commands
+│   └── settings.json
+└── README.md
+```
 
 ---
 
 ## Data flow
 
-<!-- High-level description of how data moves through the system. Added after scaffold + first feature. -->
+```
+Frontend (Next.js)
+  └── POST /api/scenarios/run  ──→  ScenarioController
+                                        └── ScenarioService
+                                              ├── PrismaService     → PostgreSQL
+                                              ├── MetricsService    → prom-client counters/histograms
+                                              ├── Logger (JSON)     → stdout → Promtail → Loki
+                                              └── Sentry.captureException()  (system_error only)
 
-Preferred request flow:
+Frontend (Next.js)
+  └── GET /api/scenarios  ──→  ScenarioController → PrismaService → PostgreSQL
 
-- `UI -> api -> services -> db`
-- `db/services -> api -> UI` (no raw DB objects leaked to UI)
-- Validation happens at API boundaries before service calls.
+Prometheus  ──→  GET /metrics  ──→  MetricsController (prom-client default registry)
 
----
-
-## Auth flow
-
-<!-- Summarize how authentication works once implemented. -->
-
-Auth pattern (when applicable):
-
-- Public auth endpoints issue session/token artifacts.
-- Protected endpoints enforce auth in API layer before business logic.
-- Services receive verified actor/context, not raw credentials.
+Grafana  ──→  Prometheus datasource  ──→  dashboards
+Grafana  ──→  Loki datasource  ──→  log explorer
+```
 
 ---
 
 ## Key boundaries
 
-<!-- What must NOT cross module boundaries. E.g. "UI components must not import directly from db/" -->
-
-- UI code must not import directly from `src/db/`.
-- DB layer must not depend on UI modules.
-- Services should not perform transport concerns (HTTP response shaping).
-- API handlers should remain thin and delegate domain logic to services.
+- Frontend never imports from backend source code
+- ScenarioController is HTTP-only: delegates all logic to ScenarioService
+- MetricsService owns all prom-client metric instances — no inline `new Counter()` elsewhere
+- PrismaService is a singleton injected by NestJS DI — never instantiate PrismaClient directly
+- Sentry is initialized once in `main.ts` — not imported in feature modules
